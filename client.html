@@ -12,18 +12,23 @@
 </head>
 <body>
   <h2>奶酪大盗网页版客户端</h2>
+  <div id="wsConfig">
+    <input id="wsAddr" type="text" style="width:40vw;" placeholder="ws://your-server-address" value="ws://6f1e5d33.r19.vip.cpolar.cn" />
+    <button id="connectBtn">连接</button>
+  </div>
   <div id="log"></div>
   <div id="inputArea" style="display:none;">
     <input id="userInput" type="text" placeholder="请输入..." />
     <button onclick="sendInput()">发送</button>
   </div>
   <script>
-    // 修改为你的 WebSocket 服务器地址
-    const ws = new WebSocket("ws://6f1e5d33.r19.vip.cpolar.cn");
-
+    let ws = null;
     const logDiv = document.getElementById('log');
     const inputArea = document.getElementById('inputArea');
     const userInput = document.getElementById('userInput');
+    const wsAddr = document.getElementById('wsAddr');
+    const connectBtn = document.getElementById('connectBtn');
+    const wsConfig = document.getElementById('wsConfig');
 
     function log(msg) {
       // 保证每个换行都分段显示
@@ -35,34 +40,45 @@
       logDiv.scrollTop = logDiv.scrollHeight;
     }
 
-    ws.onopen = function() {
-      log('已连接服务器，等待游戏开始...');
-    };
-
-    ws.onmessage = function(event) {
-      log(event.data);
-      // 检查是否需要输入
-      if (event.data.includes('【行动】') || event.data.includes('【投票】')) {
-        inputArea.style.display = '';
-        userInput.value = '';
-        userInput.focus();
-      } else {
-        inputArea.style.display = 'none';
+    function connectWS() {
+      if (ws) ws.close();
+      const addr = wsAddr.value.trim();
+      if (!addr) {
+        log('请输入 WebSocket 服务器地址');
+        return;
       }
-      if (event.data.includes('游戏结束')) {
+      ws = new WebSocket(addr);
+      ws.onopen = function() {
+        log('已连接服务器，等待游戏开始...');
+        wsAddr.disabled = true;
+        connectBtn.disabled = true;
+      };
+      ws.onmessage = function(event) {
+        log(event.data);
+        // 检查是否需要输入
+        if (event.data.includes('【行动】') || event.data.includes('【投票】')) {
+          inputArea.style.display = '';
+          userInput.value = '';
+          userInput.focus();
+        } else {
+          inputArea.style.display = 'none';
+        }
+        if (event.data.includes('游戏结束')) {
+          inputArea.style.display = 'none';
+          ws.close();
+        }
+      };
+      ws.onclose = function() {
+        log('连接已关闭。');
         inputArea.style.display = 'none';
-        ws.close();
-      }
-    };
-
-    ws.onclose = function() {
-      log('连接已关闭。');
-      inputArea.style.display = 'none';
-    };
+        wsAddr.disabled = false;
+        connectBtn.disabled = false;
+      };
+    }
 
     function sendInput() {
       const val = userInput.value.trim();
-      if (val) {
+      if (val && ws && ws.readyState === WebSocket.OPEN) {
         ws.send(val);
         inputArea.style.display = 'none';
       }
@@ -71,6 +87,7 @@
     userInput.addEventListener('keydown', function(e) {
       if (e.key === 'Enter') sendInput();
     });
+    connectBtn.addEventListener('click', connectWS);
   </script>
 </body>
 </html>
