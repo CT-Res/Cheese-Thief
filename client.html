@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>奶酪大盗网页版客户端</title>
+  <style>
+    body { font-family: monospace; background: #f8f8f8; }
+    #log { width: 90vw; height: 60vh; background: #222; color: #eee; padding: 1em; overflow-y: auto; }
+    #inputArea { margin-top: 1em; }
+    #userInput { width: 60vw; }
+  </style>
+</head>
+<body>
+  <h2>奶酪大盗网页版客户端</h2>
+  <div id="log"></div>
+  <div id="inputArea" style="display:none;">
+    <input id="userInput" type="text" placeholder="请输入..." />
+    <button onclick="sendInput()">发送</button>
+  </div>
+  <script>
+    // 修改为你的 WebSocket 服务器地址
+    const ws = new WebSocket("ws://6f1e5d33.r19.vip.cpolar.cn");
+
+    const logDiv = document.getElementById('log');
+    const inputArea = document.getElementById('inputArea');
+    const userInput = document.getElementById('userInput');
+
+    function log(msg) {
+      // 保证每个换行都分段显示
+      msg.split('\n').forEach(line => {
+        if (line.trim() !== "") {
+          logDiv.innerHTML += `<div style='margin-bottom:4px;'>${line}</div>`;
+        }
+      });
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    ws.onopen = function() {
+      log('已连接服务器，等待游戏开始...');
+    };
+
+    ws.onmessage = function(event) {
+      log(event.data);
+      // 检查是否需要输入
+      if (event.data.includes('【行动】') || event.data.includes('【投票】')) {
+        inputArea.style.display = '';
+        userInput.value = '';
+        userInput.focus();
+      } else {
+        inputArea.style.display = 'none';
+      }
+      if (event.data.includes('游戏结束')) {
+        inputArea.style.display = 'none';
+        ws.close();
+      }
+    };
+
+    ws.onclose = function() {
+      log('连接已关闭。');
+      inputArea.style.display = 'none';
+    };
+
+    function sendInput() {
+      const val = userInput.value.trim();
+      if (val) {
+        ws.send(val);
+        inputArea.style.display = 'none';
+      }
+    }
+
+    userInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') sendInput();
+    });
+  </script>
+</body>
+</html>
